@@ -1,0 +1,1379 @@
+openapi: 3.0.3
+info:
+  contact:
+    name: Equipo de laboratorio SGU–UNJBG
+  description: |
+    Contrato Design-First del proyecto didáctico SGU–UNJBG. Describe las rutas implementadas en Express para salud, catálogo, dashboard, matrículas, administración de catálogos y reportes. Los datos del proyecto son ficticios.
+  title: API SGU–UNJBG
+  version: 1.1.0
+servers:
+- description: Entorno local con Docker Compose
+  url: http://localhost:8080
+tags:
+- description: Estado de ejecución y disponibilidad del servicio.
+  name: Salud
+- description: Catálogos y datos de matrícula.
+  name: Académico
+- description: Registro y consulta de matrículas.
+  name: Matrículas
+- description: CRUD genérico de catálogos académicos.
+  name: Administración
+- description: "Reportes JSON, PDF y Excel."
+  name: Reportes
+paths:
+  /health/live:
+    get:
+      operationId: healthLive
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+          description: Proceso activo.
+      summary: Verificar que el proceso API está activo
+      tags:
+      - Salud
+      x-eov-operation-handler: controllers/SaludController
+  /health/ready:
+    get:
+      operationId: healthReady
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+          description: API lista para recibir tráfico.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Verificar disponibilidad de API y PostgreSQL
+      tags:
+      - Salud
+      x-eov-operation-handler: controllers/SaludController
+  /api/v1/catalog:
+    get:
+      operationId: getCatalog
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogResponse"
+          description: "Estudiantes y secciones disponibles, además del periodo activo."
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Obtener catálogos para el formulario de matrícula
+      tags:
+      - Académico
+      x-eov-operation-handler: controllers/AcadmicoController
+  /api/v1/dashboard:
+    get:
+      operationId: getDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardResponse"
+          description: Indicadores generales y agrupación por facultad y escuela.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Obtener indicadores y resumen académico
+      tags:
+      - Académico
+      x-eov-operation-handler: controllers/AcadmicoController
+  /api/v1/enrollments:
+    get:
+      operationId: listEnrollments
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentListResponse"
+          description: Lista de hasta 100 matrículas recientes.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Listar las últimas matrículas registradas
+      tags:
+      - Matrículas
+      x-eov-operation-handler: controllers/MatrculasController
+    post:
+      description: |
+        Ejecuta la regla de negocio dentro de una transacción y bloquea la sección para comprobar vacantes. Requiere estudiante activo, periodo habilitado, sección existente, vacante disponible y matrícula no duplicada.
+      operationId: createEnrollment
+      requestBody:
+        content:
+          application/json:
+            example:
+              studentId: 1
+              sectionId: 1
+            schema:
+              $ref: "#/components/schemas/EnrollmentCreate"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentResponse"
+          description: Matrícula creada.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Sección inexistente o estudiante inexistente/inactivo.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "Periodo cerrado, matrícula duplicada o vacantes agotadas."
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Identificadores inválidos.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Registrar una matrícula
+      tags:
+      - Matrículas
+      x-eov-operation-handler: controllers/MatrculasController
+  /api/v1/enrollments/{id}:
+    get:
+      operationId: getEnrollmentById
+      parameters:
+      - description: Identificador positivo de la matrícula
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentResponse"
+          description: Matrícula encontrada
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Matrícula no encontrada
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Identificador inválido
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Consultar una matrícula por identificador
+      tags:
+      - Matrículas
+      x-eov-operation-handler: controllers/MatrculasController
+  /api/v1/admin/{resource}:
+    get:
+      operationId: listAdminResource
+      parameters:
+      - description: Recurso CRUD admitido por el backend.
+        explode: false
+        in: path
+        name: resource
+        required: true
+        schema:
+          enum:
+          - academic_periods
+          - faculties
+          - careers
+          - students
+          - sections
+          type: string
+        style: simple
+      - description: Número de página; el valor inválido se normaliza a 1 en la implementación
+          actual.
+        explode: true
+        in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+        style: form
+      - description: Registros por página; la implementación limita el valor al rango
+          1–100.
+        explode: true
+        in: query
+        name: pageSize
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      - description: Texto de búsqueda; máximo 100 caracteres en la implementación.
+        explode: true
+        in: query
+        name: search
+        required: false
+        schema:
+          maxLength: 100
+          type: string
+        style: form
+      - description: Clave de ordenamiento permitida para el recurso.
+        explode: true
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: id
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: direction
+        required: false
+        schema:
+          default: desc
+          enum:
+          - asc
+          - desc
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminListResponse"
+          description: "Página de registros con metadatos, columnas y ordenamiento."
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Nombre de recurso administrativo no permitido.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Listar registros de un catálogo administrativo
+      tags:
+      - Administración
+      x-eov-operation-handler: controllers/AdministracinController
+    post:
+      operationId: createAdminResource
+      parameters:
+      - description: Recurso CRUD admitido por el backend.
+        explode: false
+        in: path
+        name: resource
+        required: true
+        schema:
+          enum:
+          - academic_periods
+          - faculties
+          - careers
+          - students
+          - sections
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: true
+              description: |
+                Los campos admitidos dependen del valor de resource. Consultar los ejemplos de payload en docs/SEMANA15_API_OPENAPI_DESIGN_FIRST.md.
+              type: object
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRecordResponse"
+          description: Registro creado.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Recurso no permitido.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Restricción de unicidad o integridad referencial.
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Datos inválidos o restricción de tabla.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Crear un registro en un catálogo administrativo
+      tags:
+      - Administración
+      x-eov-operation-handler: controllers/AdministracinController
+  /api/v1/admin/{resource}/{id}:
+    delete:
+      operationId: deleteAdminResource
+      parameters:
+      - description: Recurso CRUD admitido por el backend.
+        explode: false
+        in: path
+        name: resource
+        required: true
+        schema:
+          enum:
+          - academic_periods
+          - faculties
+          - careers
+          - students
+          - sections
+          type: string
+        style: simple
+      - description: Identificador numérico positivo del registro.
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResponse"
+          description: Confirmación de eliminación.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Recurso o registro no encontrado.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: No se puede eliminar por relaciones existentes.
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Identificador inválido.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Eliminar un registro administrativo
+      tags:
+      - Administración
+      x-eov-operation-handler: controllers/AdministracinController
+    get:
+      operationId: getAdminResource
+      parameters:
+      - description: Recurso CRUD admitido por el backend.
+        explode: false
+        in: path
+        name: resource
+        required: true
+        schema:
+          enum:
+          - academic_periods
+          - faculties
+          - careers
+          - students
+          - sections
+          type: string
+        style: simple
+      - description: Identificador numérico positivo del registro.
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRecordResponse"
+          description: Registro encontrado.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Recurso o registro no encontrado.
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Identificador inválido.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Consultar un registro administrativo
+      tags:
+      - Administración
+      x-eov-operation-handler: controllers/AdministracinController
+    put:
+      description: |
+        IMPORTANTE: el código actual procesa PUT como actualización parcial: actualiza únicamente los campos enviados. Esta es una deuda semántica respecto del uso REST habitual de PUT como reemplazo. Para una evolución alineada con HTTP, se recomienda introducir PATCH para la actualización parcial y reservar PUT para reemplazo completo.
+      operationId: updateAdminResource
+      parameters:
+      - description: Recurso CRUD admitido por el backend.
+        explode: false
+        in: path
+        name: resource
+        required: true
+        schema:
+          enum:
+          - academic_periods
+          - faculties
+          - careers
+          - students
+          - sections
+          type: string
+        style: simple
+      - description: Identificador numérico positivo del registro.
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: true
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRecordResponse"
+          description: Registro actualizado.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Recurso o registro no encontrado.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Conflicto de integridad referencial.
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Datos inválidos.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Actualizar campos de un registro administrativo
+      tags:
+      - Administración
+      x-eov-operation-handler: controllers/AdministracinController
+  /api/v1/reports/summary:
+    get:
+      operationId: getReportSummary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummaryResponse"
+          description: Totales y agrupaciones por facultad y periodo.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Obtener resumen estadístico en JSON
+      tags:
+      - Reportes
+      x-eov-operation-handler: controllers/ReportesController
+  /api/v1/reports/summary.pdf:
+    get:
+      operationId: getSummaryPdf
+      parameters:
+      - description: Use 1 para forzar descarga; por defecto el PDF se visualiza inline.
+        explode: true
+        in: query
+        name: download
+        required: false
+        schema:
+          enum:
+          - "1"
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                format: binary
+                type: string
+          description: Documento PDF.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Descargar o visualizar reporte ejecutivo PDF
+      tags:
+      - Reportes
+      x-eov-operation-handler: controllers/ReportesController
+  /api/v1/reports/export.xlsx:
+    get:
+      operationId: exportAllReportsXlsx
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                format: binary
+                type: string
+          description: Libro XLSX con una hoja por catálogo.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Exportar libro Excel consolidado
+      tags:
+      - Reportes
+      x-eov-operation-handler: controllers/ReportesController
+  /api/v1/reports/{resource}.pdf:
+    get:
+      operationId: getResourcePdf
+      parameters:
+      - description: Recurso con reporte habilitado.
+        explode: false
+        in: path
+        name: resource
+        required: true
+        schema:
+          enum:
+          - academic_periods
+          - faculties
+          - careers
+          - students
+          - sections
+          - enrollments
+          type: string
+        style: simple
+      - description: Use 1 para forzar descarga; por defecto el PDF se visualiza inline.
+        explode: true
+        in: query
+        name: download
+        required: false
+        schema:
+          enum:
+          - "1"
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                format: binary
+                type: string
+          description: Documento PDF.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Recurso de reporte no permitido.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Generar reporte PDF de un recurso
+      tags:
+      - Reportes
+      x-eov-operation-handler: controllers/ReportesController
+  /api/v1/reports/{resource}.xlsx:
+    get:
+      operationId: getResourceXlsx
+      parameters:
+      - description: Recurso con reporte habilitado.
+        explode: false
+        in: path
+        name: resource
+        required: true
+        schema:
+          enum:
+          - academic_periods
+          - faculties
+          - careers
+          - students
+          - sections
+          - enrollments
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                format: binary
+                type: string
+          description: Libro XLSX de un recurso.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Recurso de reporte no permitido.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error inesperado; revisar logs utilizando requestId.
+      summary: Exportar un recurso a Excel
+      tags:
+      - Reportes
+      x-eov-operation-handler: controllers/ReportesController
+components:
+  parameters:
+    AdminResource:
+      description: Recurso CRUD admitido por el backend.
+      explode: false
+      in: path
+      name: resource
+      required: true
+      schema:
+        enum:
+        - academic_periods
+        - faculties
+        - careers
+        - students
+        - sections
+        type: string
+      style: simple
+    ReportResource:
+      description: Recurso con reporte habilitado.
+      explode: false
+      in: path
+      name: resource
+      required: true
+      schema:
+        enum:
+        - academic_periods
+        - faculties
+        - careers
+        - students
+        - sections
+        - enrollments
+        type: string
+      style: simple
+    DownloadQuery:
+      description: Use 1 para forzar descarga; por defecto el PDF se visualiza inline.
+      explode: true
+      in: query
+      name: download
+      required: false
+      schema:
+        enum:
+        - "1"
+        type: string
+      style: form
+  responses:
+    InternalError:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+      description: Error inesperado; revisar logs utilizando requestId.
+  schemas:
+    HealthResponse:
+      example:
+        status: alive
+        requestId: requestId
+      properties:
+        status:
+          enum:
+          - alive
+          - ready
+          type: string
+        requestId:
+          type: string
+      required:
+      - requestId
+      - status
+      type: object
+    ErrorResponse:
+      example:
+        error:
+          code: code
+          message: message
+        requestId: requestId
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorResponse_error"
+        requestId:
+          type: string
+      required:
+      - error
+      - requestId
+      type: object
+    EnrollmentCreate:
+      additionalProperties: false
+      example:
+        studentId: 1
+        sectionId: 1
+      properties:
+        studentId:
+          example: 1
+          minimum: 1
+          type: integer
+        sectionId:
+          example: 1
+          minimum: 1
+          type: integer
+      required:
+      - sectionId
+      - studentId
+      type: object
+    Enrollment:
+      example:
+        id: 0
+        student_id: 6
+        section_id: 1
+        created_at: 2000-01-23T04:56:07.000+00:00
+        request_id: request_id
+      properties:
+        id:
+          format: int64
+          type: integer
+        student_id:
+          format: int64
+          type: integer
+        section_id:
+          format: int64
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        request_id:
+          type: string
+      type: object
+    EnrollmentResponse:
+      example:
+        data:
+          id: 0
+          student_id: 6
+          section_id: 1
+          created_at: 2000-01-23T04:56:07.000+00:00
+          request_id: request_id
+        requestId: requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/Enrollment"
+        requestId:
+          type: string
+      required:
+      - data
+      - requestId
+      type: object
+    EnrollmentListResponse:
+      example:
+        data:
+        - id: 0
+          student_id: 6
+          university_code: university_code
+          full_name: full_name
+          section_id: 1
+          course_code: course_code
+          section_code: section_code
+          academic_period: academic_period
+          created_at: 2000-01-23T04:56:07.000+00:00
+          request_id: request_id
+        - id: 0
+          student_id: 6
+          university_code: university_code
+          full_name: full_name
+          section_id: 1
+          course_code: course_code
+          section_code: section_code
+          academic_period: academic_period
+          created_at: 2000-01-23T04:56:07.000+00:00
+          request_id: request_id
+        requestId: requestId
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/EnrollmentListResponse_data_inner"
+          type: array
+        requestId:
+          type: string
+      required:
+      - data
+      - requestId
+      type: object
+    StudentCatalogItem:
+      example:
+        id: 0
+        university_code: university_code
+        full_name: full_name
+      properties:
+        id:
+          type: integer
+        university_code:
+          type: string
+        full_name:
+          type: string
+      type: object
+    SectionCatalogItem:
+      example:
+        id: 6
+        course_code: course_code
+        section_code: section_code
+        vacancies: 1
+        enrolled: 5
+        academic_period: academic_period
+      properties:
+        id:
+          type: integer
+        course_code:
+          type: string
+        section_code:
+          type: string
+        vacancies:
+          type: integer
+        enrolled:
+          type: integer
+        academic_period:
+          type: string
+      type: object
+    CatalogResponse:
+      example:
+        data:
+          students:
+          - id: 0
+            university_code: university_code
+            full_name: full_name
+          - id: 0
+            university_code: university_code
+            full_name: full_name
+          sections:
+          - id: 6
+            course_code: course_code
+            section_code: section_code
+            vacancies: 1
+            enrolled: 5
+            academic_period: academic_period
+          - id: 6
+            course_code: course_code
+            section_code: section_code
+            vacancies: 1
+            enrolled: 5
+            academic_period: academic_period
+          period: period
+        requestId: requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/CatalogResponse_data"
+        requestId:
+          type: string
+      required:
+      - data
+      - requestId
+      type: object
+    DashboardResponse:
+      example:
+        data:
+          period: period
+          metrics:
+            activeStudents: 0
+            enrollments: 6
+            activeSections: 1
+            availableVacancies: 5
+          faculties:
+          - name: name
+            activeStudents: 5
+            enrolledStudents: 2
+            availableVacancies: 7
+            careers:
+            - name: name
+              level: level
+              activeStudents: 9
+              enrolledStudents: 3
+              availableVacancies: 2
+            - name: name
+              level: level
+              activeStudents: 9
+              enrolledStudents: 3
+              availableVacancies: 2
+          - name: name
+            activeStudents: 5
+            enrolledStudents: 2
+            availableVacancies: 7
+            careers:
+            - name: name
+              level: level
+              activeStudents: 9
+              enrolledStudents: 3
+              availableVacancies: 2
+            - name: name
+              level: level
+              activeStudents: 9
+              enrolledStudents: 3
+              availableVacancies: 2
+        requestId: requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/DashboardResponse_data"
+        requestId:
+          type: string
+      required:
+      - data
+      - requestId
+      type: object
+    AdminListResponse:
+      example:
+        data:
+        - key: ""
+        - key: ""
+        pagination:
+          page: 0
+          pageSize: 6
+          total: 1
+          totalPages: 5
+        columns:
+        - key: key
+          label: label
+        - key: key
+          label: label
+        sorting:
+          sort: sort
+          direction: asc
+        requestId: requestId
+      properties:
+        data:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+        pagination:
+          $ref: "#/components/schemas/AdminListResponse_pagination"
+        columns:
+          items:
+            $ref: "#/components/schemas/AdminListResponse_columns_inner"
+          type: array
+        sorting:
+          $ref: "#/components/schemas/AdminListResponse_sorting"
+        requestId:
+          type: string
+      required:
+      - columns
+      - data
+      - pagination
+      - requestId
+      - sorting
+      type: object
+    AdminRecordResponse:
+      example:
+        data:
+          key: ""
+        requestId: requestId
+      properties:
+        data:
+          additionalProperties: true
+          type: object
+        requestId:
+          type: string
+      required:
+      - data
+      - requestId
+      type: object
+    DeleteResponse:
+      example:
+        data:
+          id: 0
+          deleted: true
+        requestId: requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/DeleteResponse_data"
+        requestId:
+          type: string
+      required:
+      - data
+      - requestId
+      type: object
+    ReportSummaryResponse:
+      example:
+        data:
+          totals:
+            key: 0
+          faculties:
+          - key: ""
+          - key: ""
+          periods:
+          - key: ""
+          - key: ""
+        requestId: requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/ReportSummaryResponse_data"
+        requestId:
+          type: string
+      required:
+      - data
+      - requestId
+      type: object
+    ErrorResponse_error:
+      example:
+        code: code
+        message: message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - code
+      - message
+      type: object
+    EnrollmentListResponse_data_inner:
+      example:
+        id: 0
+        student_id: 6
+        university_code: university_code
+        full_name: full_name
+        section_id: 1
+        course_code: course_code
+        section_code: section_code
+        academic_period: academic_period
+        created_at: 2000-01-23T04:56:07.000+00:00
+        request_id: request_id
+      properties:
+        id:
+          type: integer
+        student_id:
+          type: integer
+        university_code:
+          type: string
+        full_name:
+          type: string
+        section_id:
+          type: integer
+        course_code:
+          type: string
+        section_code:
+          type: string
+        academic_period:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        request_id:
+          type: string
+      type: object
+    CatalogResponse_data:
+      example:
+        students:
+        - id: 0
+          university_code: university_code
+          full_name: full_name
+        - id: 0
+          university_code: university_code
+          full_name: full_name
+        sections:
+        - id: 6
+          course_code: course_code
+          section_code: section_code
+          vacancies: 1
+          enrolled: 5
+          academic_period: academic_period
+        - id: 6
+          course_code: course_code
+          section_code: section_code
+          vacancies: 1
+          enrolled: 5
+          academic_period: academic_period
+        period: period
+      properties:
+        students:
+          items:
+            $ref: "#/components/schemas/StudentCatalogItem"
+          type: array
+        sections:
+          items:
+            $ref: "#/components/schemas/SectionCatalogItem"
+          type: array
+        period:
+          type: string
+      type: object
+    DashboardResponse_data_metrics:
+      example:
+        activeStudents: 0
+        enrollments: 6
+        activeSections: 1
+        availableVacancies: 5
+      properties:
+        activeStudents:
+          type: integer
+        enrollments:
+          type: integer
+        activeSections:
+          type: integer
+        availableVacancies:
+          type: integer
+      type: object
+    DashboardResponse_data_faculties_inner_careers_inner:
+      example:
+        name: name
+        level: level
+        activeStudents: 9
+        enrolledStudents: 3
+        availableVacancies: 2
+      properties:
+        name:
+          type: string
+        level:
+          type: string
+        activeStudents:
+          type: integer
+        enrolledStudents:
+          type: integer
+        availableVacancies:
+          type: integer
+      type: object
+    DashboardResponse_data_faculties_inner:
+      example:
+        name: name
+        activeStudents: 5
+        enrolledStudents: 2
+        availableVacancies: 7
+        careers:
+        - name: name
+          level: level
+          activeStudents: 9
+          enrolledStudents: 3
+          availableVacancies: 2
+        - name: name
+          level: level
+          activeStudents: 9
+          enrolledStudents: 3
+          availableVacancies: 2
+      properties:
+        name:
+          type: string
+        activeStudents:
+          type: integer
+        enrolledStudents:
+          type: integer
+        availableVacancies:
+          type: integer
+        careers:
+          items:
+            $ref: "#/components/schemas/DashboardResponse_data_faculties_inner_careers_inner"
+          type: array
+      type: object
+    DashboardResponse_data:
+      example:
+        period: period
+        metrics:
+          activeStudents: 0
+          enrollments: 6
+          activeSections: 1
+          availableVacancies: 5
+        faculties:
+        - name: name
+          activeStudents: 5
+          enrolledStudents: 2
+          availableVacancies: 7
+          careers:
+          - name: name
+            level: level
+            activeStudents: 9
+            enrolledStudents: 3
+            availableVacancies: 2
+          - name: name
+            level: level
+            activeStudents: 9
+            enrolledStudents: 3
+            availableVacancies: 2
+        - name: name
+          activeStudents: 5
+          enrolledStudents: 2
+          availableVacancies: 7
+          careers:
+          - name: name
+            level: level
+            activeStudents: 9
+            enrolledStudents: 3
+            availableVacancies: 2
+          - name: name
+            level: level
+            activeStudents: 9
+            enrolledStudents: 3
+            availableVacancies: 2
+      properties:
+        period:
+          type: string
+        metrics:
+          $ref: "#/components/schemas/DashboardResponse_data_metrics"
+        faculties:
+          items:
+            $ref: "#/components/schemas/DashboardResponse_data_faculties_inner"
+          type: array
+      type: object
+    AdminListResponse_pagination:
+      example:
+        page: 0
+        pageSize: 6
+        total: 1
+        totalPages: 5
+      properties:
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+      type: object
+    AdminListResponse_columns_inner:
+      example:
+        key: key
+        label: label
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+      type: object
+    AdminListResponse_sorting:
+      example:
+        sort: sort
+        direction: asc
+      properties:
+        sort:
+          type: string
+        direction:
+          enum:
+          - asc
+          - desc
+          type: string
+      type: object
+    DeleteResponse_data:
+      example:
+        id: 0
+        deleted: true
+      properties:
+        id:
+          type: integer
+        deleted:
+          type: boolean
+      type: object
+    ReportSummaryResponse_data:
+      example:
+        totals:
+          key: 0
+        faculties:
+        - key: ""
+        - key: ""
+        periods:
+        - key: ""
+        - key: ""
+      properties:
+        totals:
+          additionalProperties:
+            type: integer
+          type: object
+        faculties:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+        periods:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+      type: object
