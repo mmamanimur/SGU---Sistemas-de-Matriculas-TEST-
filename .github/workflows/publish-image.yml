@@ -1,11 +1,10 @@
 # Nombre del workflow responsable de construir y publicar la imagen.
-name: SGU Build and Publish Image
-
+name: SGU - Build and Publish Image
 # Definir que la publicación solo se active después de un push a main.
 on:
   push:
     branches: [main]
-  # Permitir una publicación manual controlada por el equipo.
+    # Permitir una publicación manual controlada por el equipo.
   workflow_dispatch:
 
 # Establecer permisos de solo lectura como configuración inicial.
